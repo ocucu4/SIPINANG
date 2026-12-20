@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Login | SIPINANG{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-aside">
+    <span class="eyebrow">SELAMAT DATANG KEMBALI</span>
+    <h1>Masuk ke SIPINANG</h1>
+    <p>Login untuk melakukan diagnosis tanaman pinang dan melihat riwayat pemeriksaan milik akunmu.</p>
+    <div class="auth-perks"><span>✓ Diagnosis berbasis gejala</span><span>✓ Perhitungan Certainty Factor otomatis</span><span>✓ Riwayat pribadi setiap akun</span></div>
+  </div>
+  <form method="post" class="auth-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="eyebrow green">AKSES AKUN</span>
+    <h2>Login akun</h2>
+    <label>Username<input class="form-control" name="username" autocomplete="username" required autofocus maxlength="30" placeholder="Masukkan username"></label>
+    <label>Kata sandi<input class="form-control" type="password" name="password" autocomplete="current-password" required placeholder="Masukkan kata sandi"></label>
+    <button class="btn btn-primary btn-wide" type="submit">Masuk ke SIPINANG →</button>
+    <p class="auth-switch">Belum punya akun? <a href="{{ url_for('register') }}">Daftar sebagai pengguna</a></p>
+  </form>
+</section>
+{% endblock %}

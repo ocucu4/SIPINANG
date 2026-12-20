@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174d35">
+  <meta name="description" content="SIPINANG membantu mengenali kemungkinan hama dan penyakit tanaman pinang menggunakan metode Certainty Factor.">
+  <title>{% block title %}SIPINANG{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="SIPINANG, kembali ke beranda">
+        <span class="brand-mark" aria-hidden="true">♧</span>
+        <span>SIPINANG<small>Sistem Pakar Tanaman Pinang</small></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false" aria-controls="primary-navigation" data-menu-toggle>☰</button>
+      <nav class="nav-links" id="primary-navigation" aria-label="Navigasi utama" data-nav-links>
+        <a class="{% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Beranda</a>
+        {% if current_user.is_authenticated %}
+          <a class="{% if request.endpoint in ('diagnosis', 'diagnosis_result') %}active{% endif %}" href="{{ url_for('diagnosis') }}">Diagnosis</a>
+          <a class="{% if request.endpoint == 'history' %}active{% endif %}" href="{{ url_for('history') }}">Riwayat Saya</a>
+        {% endif %}
+        <a class="{% if request.endpoint == 'information' %}active{% endif %}" href="{{ url_for('information') }}">Informasi</a>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+          <a class="{% if request.endpoint == 'admin' %}active{% endif %}" href="{{ url_for('admin') }}">Admin</a>
+        {% endif %}
+        {% if current_user.is_authenticated %}
+          <a class="nav-account" href="{{ url_for('change_password') }}"><span class="account-dot"></span>{{ current_user.username }}{% if current_user.is_admin %}<small>Admin</small>{% else %}<small>Pengguna</small>{% endif %}</a>
+          <form method="post" action="{{ url_for('logout') }}" class="nav-logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-logout-btn">Keluar</button>
+          </form>
+        {% else %}
+          <a class="{% if request.endpoint == 'login' %}active{% endif %}" href="{{ url_for('login') }}">Login</a>
+          <a class="nav-register" href="{{ url_for('register') }}">Daftar Pengguna</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" aria-live="polite" aria-atomic="true">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>SIPINANG</strong><br><span>Sistem Pakar Mendiagnosis Hama dan Penyakit Tanaman Pinang</span></div>
+      <div class="footer-meta"><span>Metode Certainty Factor</span><span>© Kelompok 9</span></div>
+    </div>
+  </footer>
+</body>
+</html>

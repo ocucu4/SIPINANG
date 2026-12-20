@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Beranda | SIPINANG{% endblock %}
+{% block content %}
+<section class="hero hero-v4">
+  <div class="hero-copy">
+    <span class="eyebrow">SISTEM PAKAR TANAMAN PINANG</span>
+    {% if current_user.is_authenticated %}
+      <p class="hero-welcome">Selamat datang kembali, {{ current_user.username }}.</p>
+    {% endif %}
+    <h1>Kenali Kesehatan Tanaman Pinang Anda</h1>
+    <p>Bantu identifikasi kemungkinan hama atau penyakit berdasarkan gejala yang ditemukan. SIPINANG menghitung tingkat keyakinan menggunakan metode Certainty Factor.</p>
+    <div class="hero-actions">
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-light" href="{{ url_for('diagnosis') }}">Mulai Diagnosis <span aria-hidden="true">→</span></a>
+      {% else %}
+        <a class="btn btn-light" href="{{ url_for('login') }}">Login untuk Diagnosis <span aria-hidden="true">→</span></a>
+      {% endif %}
+      <a class="btn btn-outline-light" href="{{ url_for('information') }}">Jelajahi Informasi</a>
+    </div>
+    <div class="hero-trust"><span><i></i> Berbasis gejala</span><span><i></i> Perhitungan CF otomatis</span><span><i></i> Riwayat pemeriksaan</span></div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+    <div class="hero-leaf-main">🌴</div><div class="hero-leaf-small leaf-left">🌿</div><div class="hero-leaf-small leaf-right">🍃</div>
+    <div class="hero-art-label"><span class="pulse-dot"></span> SISTEM PAKAR SIPINANG</div>
+  </div>
+</section>
+
+<section class="section-heading section-heading-v4">
+  <div><span class="eyebrow green">FITUR UTAMA</span><h2>Semua kebutuhan dalam satu aplikasi</h2><p>Pilih fitur sesuai kebutuhan pemeriksaan dan pengelolaan informasi.</p></div>
+</section>
+<div class="feature-grid feature-grid-v4">
+  {% if current_user.is_authenticated %}
+    <a class="feature-card" href="{{ url_for('diagnosis') }}"><span class="feature-icon">⌕</span><h3>Diagnosis</h3><p>Pilih gejala dan tingkat keyakinan untuk mendapatkan perhitungan CF.</p><span class="card-arrow">Mulai pemeriksaan <b aria-hidden="true">→</b></span></a>
+    <a class="feature-card" href="{{ url_for('history') }}"><span class="feature-icon">◷</span><h3>Riwayat Saya</h3><p>Lihat kembali hasil pemeriksaan yang tersimpan pada akun ini.</p><span class="card-arrow">Buka riwayat <b aria-hidden="true">→</b></span></a>
+  {% else %}
+    <a class="feature-card" href="{{ url_for('login') }}"><span class="feature-icon">⌕</span><h3>Diagnosis</h3><p>Masuk ke akun untuk memulai pemeriksaan gejala tanaman pinang.</p><span class="card-arrow">Login untuk diagnosis <b aria-hidden="true">→</b></span></a>
+    <a class="feature-card" href="{{ url_for('register') }}"><span class="feature-icon">♙</span><h3>Akun Pengguna</h3><p>Buat akun agar hasil pemeriksaan dapat disimpan sebagai riwayat pribadi.</p><span class="card-arrow">Daftar pengguna <b aria-hidden="true">→</b></span></a>
+  {% endif %}
+  <a class="feature-card" href="{{ url_for('information') }}"><span class="feature-icon">▤</span><h3>Pusat Informasi</h3><p>Pelajari informasi hama, penyakit, gejala, serta penanganan yang telah dimasukkan.</p><span class="card-arrow">Lihat informasi <b aria-hidden="true">→</b></span></a>
+  {% if current_user.is_authenticated and current_user.is_admin %}
+    <a class="feature-card feature-card-admin" href="{{ url_for('admin') }}"><span class="feature-icon">⚙</span><h3>Kelola Pengetahuan</h3><p>Kelola data diagnosis, gejala, aturan CF, dan impor Excel hasil validasi.</p><span class="card-arrow">Buka area Admin <b aria-hidden="true">→</b></span></a>
+  {% else %}
+    <article class="feature-card feature-card-static"><span class="feature-icon">✓</span><h3>Metode Certainty Factor</h3><p>Perhitungan dilakukan dari bobot pakar dan tingkat keyakinan pengguna.</p><span class="card-note">Hasil berupa tingkat keyakinan sistem</span></article>
+  {% endif %}
+</div>
+
+<section class="dashboard-strip" aria-label="Ringkasan basis pengetahuan">
+  <div class="dashboard-strip-copy"><span class="eyebrow green">BASIS PENGETAHUAN</span><h2>Data yang digunakan sistem</h2><p>Jumlah data saat ini pada basis pengetahuan SIPINANG.</p></div>
+  <div class="stats-row stats-row-v4">
+    <div><strong>{{ stats.diseases }}</strong><span>Hama/penyakit</span></div>
+    <div><strong>{{ stats.symptoms }}</strong><span>Gejala</span></div>
+    <div><strong>{{ stats.rules }}</strong><span>Aturan CF</span></div>
+  </div>
+</section>
+{% if not stats.rules %}
+<div class="notice notice-v4"><span class="notice-symbol">i</span><div><strong>Basis pengetahuan belum terisi.</strong><br>Data hama, penyakit, gejala, dan bobot CF perlu dimasukkan berdasarkan hasil wawancara pakar atau sumber ilmiah yang dapat dipertanggungjawabkan. Hasil diagnosis belum dapat dihitung sampai aturan tervalidasi tersedia.</div></div>
+{% else %}
+<div class="notice notice-v4"><span class="notice-symbol">i</span><div><strong>Gunakan hasil sebagai informasi pendukung.</strong><br>Nilai CF merupakan tingkat keyakinan sistem berdasarkan basis pengetahuan, bukan kepastian diagnosis. Konsultasikan gejala yang meragukan kepada penyuluh atau ahli.</div></div>
+{% endif %}
+{% endblock %}

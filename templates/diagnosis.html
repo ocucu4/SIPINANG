@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Diagnosis | SIPINANG{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-v4"><span class="eyebrow green">PEMERIKSAAN TANAMAN</span><h1>Diagnosis Tanaman Pinang</h1><p>Pilih gejala yang benar-benar terlihat, lalu tentukan tingkat keyakinanmu untuk setiap gejala.</p><div class="step-track"><span class="step-active">01 <b>Pilih gejala</b></span><span>02 <b>Hitung CF</b></span><span>03 <b>Lihat hasil</b></span></div></div>
+{% if not symptoms %}
+  <div class="empty-state"><div class="empty-icon">✧</div><h2>Basis gejala belum tersedia</h2><p>Admin perlu memasukkan daftar gejala dan aturan pengetahuan yang sudah diverifikasi pakar sebelum diagnosis dapat dilakukan.</p>{% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('admin') }}">Buka Halaman Admin</a>{% else %}<a class="btn btn-secondary" href="{{ url_for('information') }}">Lihat Informasi</a><p class="muted">Silakan hubungi Admin aplikasi untuk memasukkan basis pengetahuan yang telah divalidasi.</p>{% endif %}</div>
+{% else %}
+<form method="post" class="form-card diagnosis-form" data-diagnosis-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="form_id" value="{{ form_id }}">
+  <div class="diagnosis-intro"><div><span class="eyebrow green">IDENTITAS PEMERIKSAAN</span><h2>Mulai dengan mengisi kondisi tanaman</h2><p>Nama atau kode hanya untuk membantu mengenali catatan pemeriksaan.</p></div><span class="form-step-number">01</span></div>
+  <label class="field-label" for="patient_label">Nama/kode tanaman atau pemeriksaan <span class="muted">(opsional)</span></label>
+  <input class="form-control patient-input" id="patient_label" name="patient_label" maxlength="100" placeholder="Contoh: Kebun A / Sampel 01">
+
+  <div class="symptom-toolbar">
+    <div><div class="form-section-title form-section-title-v4"><h2>Pilih gejala yang ditemukan</h2><p>Atur tingkat keyakinan hanya untuk gejala yang benar-benar diamati.</p></div></div>
+    <div class="symptom-search-wrap"><label class="visually-hidden" for="symptom-search">Cari gejala</label><input class="form-control" id="symptom-search" type="search" placeholder="Cari kode atau nama gejala…" data-symptom-search></div>
+  </div>
+  <div class="symptom-selection-summary"><span><strong data-selected-count>0</strong> gejala dipilih</span><button class="text-button" type="reset" data-reset-diagnosis>Atur ulang pilihan</button></div>
+  <div class="symptom-list symptom-list-v4" data-symptom-list>
+    {% for symptom in symptoms %}
+    <div class="symptom-row symptom-row-v4" data-symptom-row data-search="{{ (symptom.code ~ ' ' ~ symptom.name ~ ' ' ~ (symptom.description or ''))|lower }}">
+      <div class="symptom-info"><span class="code-pill">{{ symptom.code }}</span><strong>{{ symptom.name }}</strong>{% if symptom.description %}<small>{{ symptom.description }}</small>{% endif %}</div>
+      <label class="confidence-field"><span>Tingkat keyakinan</span><select class="form-control confidence-select" name="symptom_{{ symptom.id }}" aria-label="Tingkat keyakinan gejala {{ symptom.name }}" data-confidence-select>
+        {% for label, value in confidence_options %}<option value="{{ value }}">{{ label }}{% if value > 0 %} · {{ '%.2f'|format(value) }}{% endif %}</option>{% endfor %}
+      </select></label>
+    </div>
+    {% endfor %}
+    <div class="empty-filter" data-empty-filter hidden>Gejala tidak ditemukan. Coba kata kunci lain.</div>
+  </div>
+  <div class="notice notice-v4 small-notice"><span class="notice-symbol">i</span><div>CF gejala dihitung dari <b>CF pakar × CF pengguna</b>. Nilai dari beberapa gejala positif kemudian digabungkan untuk masing-masing kemungkinan diagnosis.</div></div>
+  <div class="diagnosis-submit-row"><div><strong>Siap menghitung hasil?</strong><small>Pastikan pilihan sesuai kondisi tanaman yang diamati.</small></div><button class="btn btn-primary" type="submit">Hitung Hasil Diagnosis <span aria-hidden="true">→</span></button></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Daftar Pengguna | SIPINANG{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-aside">
+    <span class="eyebrow">AKUN PENGGUNA</span>
+    <h1>Buat akun SIPINANG</h1>
+    <p>Akun pengguna dapat digunakan untuk melakukan pemeriksaan tanaman dan menyimpan riwayat diagnosis pribadi.</p>
+    <div class="auth-perks"><span>✓ Gratis untuk pengguna</span><span>✓ Riwayat diagnosis terpisah per akun</span><span>✓ Data admin tidak dapat diakses pengguna</span></div>
+  </div>
+  <form method="post" class="auth-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="eyebrow green">REGISTRASI</span>
+    <h2>Daftar pengguna</h2>
+    <label>Username<input class="form-control" name="username" autocomplete="username" required minlength="3" maxlength="30" placeholder="Contoh: petani01"><small class="field-help">3–30 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</small></label>
+    <label>Kata sandi<input class="form-control" type="password" name="password" autocomplete="new-password" required minlength="8" placeholder="Minimal 8 karakter"></label>
+    <label>Ulangi kata sandi<input class="form-control" type="password" name="confirm_password" autocomplete="new-password" required minlength="8" placeholder="Ketik ulang kata sandi"></label>
+    <button class="btn btn-primary btn-wide" type="submit">Buat Akun →</button>
+    <p class="auth-switch">Sudah punya akun? <a href="{{ url_for('login') }}">Login di sini</a></p>
+    <div class="notice small-notice">Pendaftaran publik hanya membuat akun <b>Pengguna</b>. Hak akses Admin hanya diberikan dari proses bootstrap awal aplikasi.</div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,6 @@
+.venv/
+.venv-lama*/
+__pycache__/
+*.py[cod]
+instance/
+.env

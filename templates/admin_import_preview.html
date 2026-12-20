@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Pratinjau Impor | SIPINANG{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-v4"><span class="eyebrow green">VALIDASI IMPOR EXCEL</span><h1>Pratinjau basis pengetahuan</h1><p>Periksa isi file sebelum disimpan ke database. Pada tahap ini belum ada data yang diubah.</p></div>
+<div class="notice warning-notice notice-v4"><span class="notice-symbol">!</span><div><strong>Konfirmasi validitas</strong><br>Pastikan nama diagnosis, gejala, bobot CF pakar, penanganan, pencegahan, dan referensi sudah diperiksa oleh pakar atau sumber yang dapat dipertanggungjawabkan.</div></div>
+<section class="content-panel content-panel-v4">
+  <div class="panel-heading"><div><span class="eyebrow green">HASIL PEMERIKSAAN</span><h2>{{ rows|length }} baris siap diimpor</h2></div><span class="file-type-badge">VALID</span></div>
+  <p class="muted">Satu baris adalah satu hubungan diagnosis–gejala. Data yang sudah ada akan diperbarui jika pasangan diagnosis–gejalanya sama.</p>
+  <div class="table-wrap"><table><thead><tr><th>Diagnosis</th><th>Gejala</th><th>CF pakar</th><th>Catatan</th><th>Sumber</th></tr></thead><tbody>
+    {% for row in rows %}<tr><td><b>{{ row.disease_name }}</b><small class="table-subtext">{{ row.local_name }}{% if row.scientific_name %} · {{ row.scientific_name }}{% endif %}</small></td><td><b>{{ row.symptom_code }}</b> — {{ row.symptom_name }}</td><td>{{ '%.2f'|format(row.cf_expert) }}</td><td>{{ row.expert_note or '—' }}</td><td>{{ row.source_reference or '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="import-preview-actions">
+    <form method="post" action="{{ url_for('admin_import_confirm') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" value="{{ token }}"><button class="btn btn-primary" type="submit" onclick="return confirm('Simpan seluruh baris pratinjau ini ke basis pengetahuan?')">Konfirmasi dan simpan data</button></form>
+    <a class="btn btn-secondary" href="{{ url_for('admin') }}">Batalkan dan kembali</a>
+  </div>
+</section>
+{% endblock %}

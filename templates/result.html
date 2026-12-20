@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Hasil Diagnosis | SIPINANG{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-v4"><span class="eyebrow green">HASIL PEMERIKSAAN</span><h1>Hasil Diagnosis</h1><p>Ringkasan tingkat keyakinan sistem berdasarkan gejala dan nilai CF yang dimasukkan.</p></div>
+<div class="result-meta result-meta-v4"><span>◷ {{ created_at }}</span>{% if patient_label %}<span>⌁ {{ patient_label }}</span>{% endif %}<span>▤ {{ selected_symptoms|length }} gejala dipilih</span></div>
+<div class="result-card result-card-v4">
+{% if results %}
+  {% if top_results|length > 1 %}
+  <div class="result-explanation">
+    <strong>{{ top_results|length }} hasil tertinggi seri</strong>
+    <p>{{ top_results|map(attribute='name')|join(', ') }} memiliki nilai CF yang sama ({{ '%.2f'|format(top_results[0].percentage) }}%). Nilai ini menunjukkan tingkat keyakinan sistem. Konfirmasikan hasil melalui pemeriksaan lapangan oleh penyuluh atau ahli.</p>
+  </div>
+  {% endif %}
+  {% for best in top_results %}
+  <section{% if not loop.first %} class="result-section"{% endif %}>
+  <div class="result-top result-top-v4"><div class="result-title-block"><span class="eyebrow green">NILAI CF TERTINGGI</span><h2>{{ best.name }}</h2>{% if best.local_name %}<p><b>Nama lokal:</b> {{ best.local_name }}</p>{% endif %}{% if best.scientific_name %}<p><i>{{ best.scientific_name }}</i></p>{% endif %}<p>{{ best.description or 'Deskripsi belum tersedia pada basis pengetahuan.' }}</p><span class="result-match-count">{{ best.matched_symptoms|length }} gejala mendukung hasil ini</span></div><div class="score-panel"><div class="score-circle score-circle-v4"><strong>{{ '%.2f'|format(best.percentage) }}%</strong><span>Nilai CF</span></div><small>Tingkat keyakinan sistem</small></div></div>
+  {% if top_results|length == 1 %}
+    <div class="result-explanation"><strong>Bagaimana membaca hasil ini?</strong><p>Diagnosis di atas memiliki nilai CF tertinggi dari data gejala yang dipilih. Nilai ini bukan probabilitas statistik dan bukan kepastian bahwa tanaman terserang. Hasil perlu dikonfirmasi melalui pemeriksaan lapangan oleh penyuluh atau ahli.</p></div>
+  {% endif %}
+  {% if best.handling or best.prevention or best.source_reference %}<div class="recommendation-grid">
+    {% if best.handling %}<section class="recommendation-card"><span class="recommendation-icon">✓</span><div><h3>Saran penanganan</h3><p>{{ best.handling }}</p></div></section>{% endif %}
+    {% if best.prevention %}<section class="recommendation-card"><span class="recommendation-icon">＋</span><div><h3>Upaya pencegahan</h3><p>{{ best.prevention }}</p></div></section>{% endif %}
+  </div>{% endif %}
+  {% if best.source_reference %}<p class="source-line"><b>Sumber/referensi:</b> {{ best.source_reference }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  <section class="result-section"><div class="result-section-heading"><div><span class="eyebrow green">PERBANDINGAN</span><h3>Urutan hasil diagnosis</h3></div><span class="count-pill">{{ results|length }} hasil</span></div>
+    <div class="result-list result-list-v4">
+      {% for item in results %}
+      <div class="result-line result-line-v4"><div class="result-line-head"><div><strong>{{ item.name }}</strong>{% if item.percentage == top_results[0].percentage %}<span class="top-result-label">Tertinggi</span>{% endif %}</div><b>{{ '%.2f'|format(item.percentage) }}%</b></div><div class="progress"><span style="width: {{ item.percentage }}%"></span></div><small>{{ item.matched_symptoms|length }} gejala yang mendukung aturan diagnosis</small></div>
+      {% endfor %}
+    </div>
+  </section>
+  {% for best in top_results %}
+  <section class="result-section"><div class="result-section-heading"><div><span class="eyebrow green">RINCIAN PERHITUNGAN</span><h3>{% if top_results|length > 1 %}Kontribusi gejala untuk {{ best.name }}{% else %}Kontribusi gejala pada hasil tertinggi{% endif %}</h3></div></div>
+    <div class="table-wrap"><table class="result-table"><thead><tr><th>Kode</th><th>Gejala</th><th>CF Pakar</th><th>CF Pengguna</th><th>CF Gejala</th></tr></thead><tbody>{% for row in best.matched_symptoms %}<tr><td><span class="code-pill">{{ row.code }}</span></td><td>{{ row.name }}</td><td>{{ '%.2f'|format(row.cf_expert) }}</td><td>{{ '%.2f'|format(row.cf_user) }}</td><td><b>{{ '%.4f'|format(row.cf_evidence) }}</b></td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endfor %}
+{% else %}
+  <div class="empty-state compact"><div class="empty-icon">?</div><h2>Belum ada hasil yang dapat dihitung</h2><p>Gejala yang dipilih belum memiliki aturan pengetahuan yang sesuai. Admin perlu memeriksa kelengkapan hubungan gejala dan diagnosis.</p><a class="btn btn-secondary" href="{{ url_for('diagnosis') }}">Kembali ke Diagnosis</a></div>
+{% endif %}
+</div>
+<div class="notice notice-v4"><span class="notice-symbol">i</span><div><b>Metode perhitungan:</b> CF gejala = CF pakar × CF pengguna. Bukti positif digabungkan bertahap dengan CF<sub>combine</sub> = CF lama + CF baru × (1 − CF lama). Setiap diagnosis dihitung secara terpisah; nilai antar diagnosis tidak harus berjumlah 100%.</div></div>
+<div class="page-actions page-actions-v4"><a class="btn btn-primary" href="{{ url_for('diagnosis') }}">Diagnosis Baru</a><a class="btn btn-secondary" href="{{ url_for('history') }}">Lihat Riwayat</a></div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Permintaan Tidak Valid | SIPINANG{% endblock %}
+{% block content %}
+<div class="empty-state"><div class="empty-icon">!</div><h2>Permintaan tidak dapat diproses</h2><p>Token keamanan formulir tidak valid atau sudah kedaluwarsa. Muat ulang halaman, lalu coba kirim formulir kembali.</p><a class="btn btn-primary" href="{{ url_for('index') }}">Kembali ke Beranda</a></div>
+{% endblock %}

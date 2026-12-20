@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Admin | SIPINANG{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-v4">
+  <span class="eyebrow green">RUANG KERJA ADMIN</span>
+  <h1>Kelola Basis Pengetahuan</h1>
+  <p>Selamat datang, <b>{{ current_user.username }}</b>. Kelola diagnosis, gejala, aturan Certainty Factor, sumber data, dan cadangan database.</p>
+</div>
+
+<div class="stats-row admin-stats admin-stats-v4">
+  <div><strong>{{ stats.active_diseases }}</strong><span>Hama/penyakit aktif</span></div>
+  <div><strong>{{ stats.active_symptoms }}</strong><span>Gejala aktif</span></div>
+  <div><strong>{{ stats.active_rules }}</strong><span>Aturan CF aktif</span></div>
+  <div><strong>{{ user_count }}</strong><span>Akun pengguna</span></div>
+</div>
+
+<div class="notice warning-notice notice-v4 admin-notice">
+  <span class="notice-symbol">!</span>
+  <div><strong>Catatan validasi data</strong><br>Masukkan hanya nama hama/penyakit, gejala, bobot CF pakar, penanganan, dan referensi yang telah diperiksa oleh pakar atau sumber yang dapat dipertanggungjawabkan. Data nonaktif tidak digunakan dalam diagnosis, tetapi tetap disimpan.</div>
+</div>
+
+<section class="content-panel content-panel-v4 admin-tools-panel">
+  <div class="panel-heading"><div><span class="eyebrow green">KEAMANAN DATA</span><h2>Backup dan pemulihan database</h2></div><span class="file-type-badge">SQLITE</span></div>
+  <p class="muted">Buat cadangan sebelum mengimpor banyak data atau mengubah aturan CF. File cadangan berisi akun, basis pengetahuan, dan riwayat diagnosis. Simpan di tempat privat.</p>
+  <div class="admin-tools-grid">
+    <div class="admin-tool-card">
+      <div class="admin-tool-icon">↓</div><div><b>Unduh cadangan</b><small>Salinan database dibuat saat tombol ditekan.</small></div>
+      <form method="post" action="{{ url_for('admin_backup') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary" type="submit">Download backup</button></form>
+    </div>
+    <div class="admin-tool-card admin-restore-card">
+      <div class="admin-tool-icon">↺</div><div><b>Pulihkan dari cadangan</b><small>Database saat ini akan diganti. Sistem membuat snapshot sebelum pemulihan.</small></div>
+      <form method="post" action="{{ url_for('admin_restore') }}" enctype="multipart/form-data" onsubmit="return confirm('Pulihkan database dari file yang dipilih? Data saat ini akan diganti. Pastikan Anda memiliki backup terbaru.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="visually-hidden" for="database-backup">Pilih file cadangan</label>
+        <input class="form-control" id="database-backup" type="file" name="database_backup" accept=".sqlite,.db" required>
+        <button class="btn btn-secondary" type="submit">Pulihkan database</button>
+      </form>
+    </div>
+  </div>
+  <small class="muted">Pemulihan sebaiknya dilakukan saat aplikasi hanya digunakan oleh satu Admin. Setelah dipulihkan, sesi akan diakhiri dan Admin perlu login kembali menggunakan akun yang tersimpan di dalam file cadangan.</small>
+</section>
+
+<section class="content-panel content-panel-v4 import-panel">
+  <div class="panel-heading"><div><span class="eyebrow green">IMPOR MASSAL</span><h2>Tambahkan banyak data dari Excel</h2></div><span class="file-type-badge">XLSX</span></div>
+  <p class="muted">Satu baris mewakili satu pasangan diagnosis–gejala sesuai bagian D2 kuesioner. Penanganan, pencegahan, dan sumber mengikuti bagian E1. Data diperiksa dahulu sebelum disimpan.</p>
+  <div class="import-steps"><div><b>1</b><span>Unduh template</span></div><div><b>2</b><span>Isi dari hasil validasi pakar</span></div><div><b>3</b><span>Pratinjau dan konfirmasi</span></div></div>
+  <a class="btn btn-secondary" href="{{ url_for('static', filename='downloads/template_basis_pengetahuan_SIPINANG.xlsx') }}">↓ Unduh Template Basis Pengetahuan</a>
+  <form method="post" action="{{ url_for('admin_import_preview') }}" enctype="multipart/form-data" class="upload-form" data-upload-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="workbook">Pilih file Excel yang sudah diisi (.xlsx)</label>
+    <input class="form-control" id="workbook" type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required data-workbook-input>
+    <button class="btn btn-primary" type="submit">Periksa dan pratinjau</button>
+    <small class="file-selected" data-file-selected>Belum ada file dipilih.</small>
+  </form>
+  <small class="muted">Impor dibatasi 20 MB. Jika struktur atau nilai salah, data tidak disimpan. Pratinjau berlaku selama 24 jam dan hanya untuk sesi Admin yang mengunggah.</small>
+</section>
+
+<div class="admin-grid admin-grid-v4">
+  <section class="content-panel content-panel-v4">
+    <div class="panel-heading"><div><span class="eyebrow green">DATA DIAGNOSIS</span><h2>Tambah hama/penyakit</h2></div></div>
+    <form method="post" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_disease">
+      <label>Nama hama/penyakit<input class="form-control" name="name" required maxlength="150" placeholder="Nama yang disepakati pakar"></label>
+      <label>Nama lokal<input class="form-control" name="local_name" maxlength="150"></label>
+      <label>Nama ilmiah<input class="form-control" name="scientific_name" maxlength="180"></label>
+      <label>Deskripsi<textarea class="form-control" name="description" rows="3"></textarea></label>
+      <label>Penanganan<textarea class="form-control" name="handling" rows="3"></textarea></label>
+      <label>Pencegahan<textarea class="form-control" name="prevention" rows="3"></textarea></label>
+      <label>Sumber/referensi<input class="form-control" name="source_reference" maxlength="500"></label>
+      <button class="btn btn-primary" type="submit">Simpan data</button>
+    </form>
+  </section>
+  <section class="content-panel content-panel-v4">
+    <div class="panel-heading"><div><span class="eyebrow green">DATA PENGAMATAN</span><h2>Tambah gejala</h2></div></div>
+    <form method="post" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_symptom">
+      <label>Kode gejala<input class="form-control" name="code" required maxlength="20" placeholder="G01"></label>
+      <label>Nama gejala<input class="form-control" name="name" required maxlength="180"></label>
+      <label>Keterangan<textarea class="form-control" name="description" rows="3"></textarea></label>
+      <button class="btn btn-primary" type="submit">Simpan gejala</button>
+    </form>
+  </section>
+</div>
+
+<section class="content-panel content-panel-v4">
+  <div class="panel-heading"><div><span class="eyebrow green">ATURAN PENGETAHUAN</span><h2>Tambah aturan CF manual</h2></div></div>
+  <p class="muted">Gunakan untuk perubahan kecil. CF pakar mengikuti skala kuesioner: 0,00; 0,20; 0,40; 0,60; 0,80; atau 1,00. Catatan dan referensi sebaiknya dicantumkan.</p>
+  {% if active_diseases and active_symptoms %}
+  <form method="post" class="rule-form rule-form-v5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_rule">
+    <label>Hama/penyakit<select class="form-control" name="disease_id" required>{% for item in active_diseases %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></label>
+    <label>Gejala<select class="form-control" name="symptom_id" required>{% for item in active_symptoms %}<option value="{{ item.id }}">{{ item.code }} — {{ item.name }}</option>{% endfor %}</select></label>
+    <label>CF pakar<select class="form-control" name="cf_expert" required>{% for value in [0, 0.2, 0.4, 0.6, 0.8, 1] %}<option value="{{ value }}">{{ '%.2f'|format(value) }}</option>{% endfor %}</select></label>
+    <label>Catatan pakar<input class="form-control" name="expert_note"></label>
+    <label>Sumber aturan<input class="form-control" name="source_reference"></label>
+    <button class="btn btn-primary" type="submit">Simpan aturan</button>
+  </form>
+  {% else %}<div class="empty-inline">Tambahkan data aktif melalui impor Excel atau formulir di atas terlebih dahulu.</div>{% endif %}
+</section>
+
+<div class="admin-grid admin-grid-v4">
+  <section class="content-panel content-panel-v4">
+    <div class="panel-heading"><div><span class="eyebrow green">DAFTAR DATA</span><h2>Hama/penyakit</h2></div><span class="count-pill">{{ diseases|length }} data</span></div>
+    <label class="visually-hidden" for="admin-disease-search">Cari penyakit</label><input class="form-control admin-filter" id="admin-disease-search" type="search" placeholder="Cari nama penyakit…" data-admin-filter="disease">
+    <div class="admin-items admin-items-v5" data-admin-list="disease">
+      {% for item in diseases %}
+      <div class="admin-record" data-filter-item data-search="{{ (item.name ~ ' ' ~ (item.local_name or '') ~ ' ' ~ (item.scientific_name or ''))|lower }}">
+        <div class="admin-record-head"><div><b>{{ item.name }}</b>{% if item.scientific_name %}<small>{{ item.scientific_name }}</small>{% endif %}</div><span class="status-pill {{ 'status-active' if item.is_active else 'status-inactive' }}">{{ 'Aktif' if item.is_active else 'Nonaktif' }}</span></div>
+        <details class="admin-edit-details"><summary>Edit data</summary>
+          <form method="post" action="{{ url_for('edit_disease', disease_id=item.id) }}" class="stack-form admin-edit-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Nama hama/penyakit<input class="form-control" name="name" value="{{ item.name }}" required maxlength="150"></label>
+            <label>Nama lokal<input class="form-control" name="local_name" value="{{ item.local_name or '' }}"></label>
+            <label>Nama ilmiah<input class="form-control" name="scientific_name" value="{{ item.scientific_name or '' }}"></label>
+            <label>Deskripsi<textarea class="form-control" name="description" rows="2">{{ item.description or '' }}</textarea></label>
+            <label>Penanganan<textarea class="form-control" name="handling" rows="2">{{ item.handling or '' }}</textarea></label>
+            <label>Pencegahan<textarea class="form-control" name="prevention" rows="2">{{ item.prevention or '' }}</textarea></label>
+            <label>Sumber/referensi<input class="form-control" name="source_reference" value="{{ item.source_reference or '' }}"></label>
+            <button class="btn btn-primary" type="submit">Simpan perubahan</button>
+          </form>
+        </details>
+        <form method="post" action="{{ url_for('toggle_disease', disease_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-status" type="submit">{{ 'Nonaktifkan' if item.is_active else 'Aktifkan' }}</button></form>
+      </div>
+      {% else %}<div class="empty-inline">Belum ada data diagnosis.</div>{% endfor %}
+    </div>
+    <div class="empty-filter" data-admin-empty="disease" hidden>Tidak ada data yang cocok.</div>
+  </section>
+  <section class="content-panel content-panel-v4">
+    <div class="panel-heading"><div><span class="eyebrow green">DAFTAR DATA</span><h2>Gejala</h2></div><span class="count-pill">{{ symptoms|length }} data</span></div>
+    <label class="visually-hidden" for="admin-symptom-search">Cari gejala</label><input class="form-control admin-filter" id="admin-symptom-search" type="search" placeholder="Cari kode atau gejala…" data-admin-filter="symptom">
+    <div class="admin-items admin-items-v5" data-admin-list="symptom">
+      {% for item in symptoms %}
+      <div class="admin-record" data-filter-item data-search="{{ (item.code ~ ' ' ~ item.name)|lower }}">
+        <div class="admin-record-head"><div><b>{{ item.code }} — {{ item.name }}</b><small>{{ item.description or 'Tidak ada keterangan tambahan.' }}</small></div><span class="status-pill {{ 'status-active' if item.is_active else 'status-inactive' }}">{{ 'Aktif' if item.is_active else 'Nonaktif' }}</span></div>
+        <details class="admin-edit-details"><summary>Edit gejala</summary>
+          <form method="post" action="{{ url_for('edit_symptom', symptom_id=item.id) }}" class="stack-form admin-edit-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Kode gejala<input class="form-control" name="code" value="{{ item.code }}" required maxlength="20"></label>
+            <label>Nama gejala<input class="form-control" name="name" value="{{ item.name }}" required maxlength="180"></label>
+            <label>Keterangan<textarea class="form-control" name="description" rows="2">{{ item.description or '' }}</textarea></label>
+            <button class="btn btn-primary" type="submit">Simpan perubahan</button>
+          </form>
+        </details>
+        <form method="post" action="{{ url_for('toggle_symptom', symptom_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-status" type="submit">{{ 'Nonaktifkan' if item.is_active else 'Aktifkan' }}</button></form>
+      </div>
+      {% else %}<div class="empty-inline">Belum ada data gejala.</div>{% endfor %}
+    </div>
+    <div class="empty-filter" data-admin-empty="symptom" hidden>Tidak ada data yang cocok.</div>
+  </section>
+</div>
+
+<section class="content-panel content-panel-v4">
+  <div class="panel-heading"><div><span class="eyebrow green">DAFTAR ATURAN</span><h2>Aturan Certainty Factor</h2></div><span class="count-pill">{{ rules|length }} aturan</span></div>
+  <label class="visually-hidden" for="admin-rule-search">Cari aturan</label><input class="form-control admin-filter" id="admin-rule-search" type="search" placeholder="Cari diagnosis, kode gejala, atau sumber…" data-admin-filter="rule">
+  {% if rules %}<div class="table-wrap"><table><thead><tr><th>Hama/penyakit</th><th>Gejala</th><th>CF pakar</th><th>Status</th><th>Kelola</th></tr></thead><tbody data-admin-list="rule">
+    {% for rule in rules %}<tr data-filter-item data-search="{{ (rule.disease_name ~ ' ' ~ rule.code ~ ' ' ~ rule.symptom_name ~ ' ' ~ (rule.expert_note or '') ~ ' ' ~ (rule.source_reference or ''))|lower }}">
+      <td>{{ rule.disease_name }}</td><td><b>{{ rule.code }}</b> — {{ rule.symptom_name }}</td><td><b>{{ '%.2f'|format(rule.cf_expert) }}</b></td><td><span class="status-pill {{ 'status-active' if rule.is_active else 'status-inactive' }}">{{ 'Aktif' if rule.is_active else 'Nonaktif' }}</span></td>
+      <td><details class="admin-edit-details rule-edit-details"><summary>Edit aturan</summary><form method="post" action="{{ url_for('edit_rule', rule_id=rule.id) }}" class="stack-form admin-edit-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>CF pakar<select class="form-control" name="cf_expert">{% for value in [0, 0.2, 0.4, 0.6, 0.8, 1] %}<option value="{{ value }}" {{ 'selected' if (value - rule.cf_expert)|abs < 0.001 else '' }}>{{ '%.2f'|format(value) }}</option>{% endfor %}</select></label>
+        <label>Catatan pakar<input class="form-control" name="expert_note" value="{{ rule.expert_note or '' }}"></label>
+        <label>Sumber referensi<input class="form-control" name="source_reference" value="{{ rule.source_reference or '' }}"></label>
+        <button class="btn btn-primary" type="submit">Simpan aturan</button>
+      </form></details>
+      <form class="inline-admin-action" method="post" action="{{ url_for('toggle_rule', rule_id=rule.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-status" type="submit">{{ 'Nonaktifkan' if rule.is_active else 'Aktifkan' }}</button></form></td>
+    </tr>{% endfor %}</tbody></table></div><div class="empty-filter" data-admin-empty="rule" hidden>Tidak ada aturan yang cocok.</div>
+  {% else %}<div class="empty-inline">Belum ada aturan CF.</div>{% endif %}
+</section>
+
+<section class="content-panel content-panel-v4">
+  <div class="panel-heading"><div><span class="eyebrow green">JEJAK PERUBAHAN</span><h2>Aktivitas Admin terbaru</h2></div><span class="count-pill">{{ audit_logs|length }} catatan</span></div>
+  <p class="muted">Catatan ini membantu menelusuri perubahan pada basis pengetahuan dan tindakan backup/pemulihan.</p>
+  {% if audit_logs %}<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Admin</th><th>Tindakan</th><th>Objek</th><th>Ringkasan</th></tr></thead><tbody>
+    {% for log in audit_logs %}<tr><td>{{ log.created_at }}</td><td>{{ log.username or 'Akun tidak tersedia' }}</td><td>{{ log.action }}</td><td>{{ log.entity }}</td><td>{{ log.summary }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-inline">Belum ada aktivitas tercatat.</div>{% endif %}
+</section>
+{% endblock %}

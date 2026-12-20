@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Riwayat | SIPINANG{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-v4"><span class="eyebrow green">CATATAN PEMERIKSAAN</span><h1>Riwayat Diagnosis</h1><p>Hasil pemeriksaan yang tersimpan pada akun <b>{{ current_user.username }}</b>. Riwayat ini hanya dapat dilihat oleh akunmu sendiri.</p></div>
+{% if entries %}<div class="history-toolbar"><span class="count-pill">{{ entries|length }} pemeriksaan terakhir</span><a class="btn btn-primary" href="{{ url_for('diagnosis') }}">＋ Diagnosis Baru</a></div><div class="history-list history-list-v4">{% for entry in entries %}<article class="history-card history-card-v4"><div class="history-head"><div><span class="eyebrow green">PEMERIKSAAN #{{ entry.id }}</span><h3>{{ entry.patient_label or 'Tanpa label pemeriksaan' }}</h3><small>{{ entry.created_at }}</small></div><span class="count-pill">{{ entry.selected_symptoms|length }} gejala dipilih</span></div><div class="history-symptoms">{% for symptom in entry.selected_symptoms %}<span class="tag">{{ symptom.code }} · {{ symptom.name }}</span>{% endfor %}</div>{% if entry.top_results %}
+  <div class="history-result">
+    <div>
+      <small>Nilai CF tertinggi{% if entry.top_results|length > 1 %} (seri){% endif %}</small>
+      {% for item in entry.top_results %}<strong>{{ item.name }}</strong>{% endfor %}
+    </div>
+    <span>{{ '%.2f'|format(entry.top_results[0].percentage) }}%</span>
+  </div>
+{% else %}<p class="muted">Tidak ada aturan pengetahuan yang cocok dengan gejala terpilih.</p>{% endif %}</article>{% endfor %}</div>{% else %}<div class="empty-state"><div class="empty-icon">◷</div><h2>Belum ada riwayat diagnosis</h2><p>Setelah kamu melakukan pemeriksaan, ringkasan gejala dan hasilnya akan tersimpan di halaman ini.</p><a class="btn btn-primary" href="{{ url_for('diagnosis') }}">Mulai Diagnosis</a></div>{% endif %}
+{% endblock %}
