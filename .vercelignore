@@ -1,0 +1,15 @@
+.git/
+.venv*/
+instance/
+**/__pycache__/
+*.pyc
+*.db
+*.sqlite*
+*.zip
+.env*
+tests/
+*.bat
+*.md
+reset_admin_password.py
+provision.py
+schema_postgres.sql

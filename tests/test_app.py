@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import sqlite3
 import tempfile
 import unittest
@@ -15,11 +16,16 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+_ADMIN_PASSWORD = secrets.token_urlsafe(24)
+_USER_PASSWORD = secrets.token_urlsafe(24)
 _TEST_DIR = tempfile.TemporaryDirectory(prefix="sipinang-tests-")
 unittest.addModuleCleanup(_TEST_DIR.cleanup)
+# The local test suite must never connect to a configured deployment.
+os.environ.pop("SIPINANG_POSTGRES_URL", None)
+os.environ.pop("VERCEL", None)
 os.environ["SIPINANG_DATABASE"] = os.path.join(_TEST_DIR.name, "test_sipinang.db")
-os.environ["SIPINANG_SECRET_KEY"] = "test-secret-key-for-sipinang-only"
-os.environ["SIPINANG_ADMIN_PASSWORD"] = "TestAdminPassword!2026"
+os.environ["SIPINANG_SECRET_KEY"] = secrets.token_urlsafe(48)
+os.environ["SIPINANG_ADMIN_PASSWORD"] = _ADMIN_PASSWORD
 
 import app as sipinang  # noqa: E402
 from werkzeug.security import generate_password_hash  # noqa: E402
@@ -55,7 +61,7 @@ class SipinangTestCase(unittest.TestCase):
             db.execute("DELETE FROM users WHERE role <> 'admin'")
             db.execute(
                 "UPDATE users SET password_hash = ? WHERE username = 'admin' COLLATE NOCASE",
-                (generate_password_hash("TestAdminPassword!2026"),),
+                (generate_password_hash(_ADMIN_PASSWORD),),
             )
 
     def register_and_login(self, username: str) -> None:
@@ -63,15 +69,15 @@ class SipinangTestCase(unittest.TestCase):
             "/register",
             data={
                 "username": username,
-                "password": "PenggunaTest!2026",
-                "confirm_password": "PenggunaTest!2026",
+                "password": _USER_PASSWORD,
+                "confirm_password": _USER_PASSWORD,
             },
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 302)
         response = self.client.post(
             "/login",
-            data={"username": username, "password": "PenggunaTest!2026"},
+            data={"username": username, "password": _USER_PASSWORD},
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 302)
@@ -116,6 +122,21 @@ class SipinangTestCase(unittest.TestCase):
         result = sipinang.combine_positive_cf([0.8 * 0.8, 0.6 * 0.8])
         self.assertAlmostEqual(result, 0.8128, places=8)
 
+    def test_cloud_import_only_reads_knowledge_tables(self):
+        from provision import read_knowledge
+
+        symptom_id, _ = self.seed_diagnosis_data()
+        self.register_and_login("private_user")
+        response = self.client.post("/diagnosis", data={
+            "form_id": self.new_form_id(), f"symptom_{symptom_id}": "1", "patient_label": "private_history",
+        })
+        self.assertEqual(response.status_code, 303)
+        data = read_knowledge(Path(sipinang.app.config["DATABASE"]))
+        self.assertEqual(set(data), {"diseases", "symptoms", "rules"})
+        self.assertEqual(sorted(row[3] for row in data["rules"]), [0.4, 0.6, 0.8, 0.8])
+        self.assertNotIn("private_user", str(data))
+        self.assertNotIn("private_history", str(data))
+
     def test_registration_creates_user_role_and_admin_route_is_restricted(self):
         self.register_and_login("petani_uji")
         with _database() as db:
@@ -130,7 +151,7 @@ class SipinangTestCase(unittest.TestCase):
     def test_admin_can_open_admin_area(self):
         response = self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         self.assertEqual(response.status_code, 302)
         response = self.client.get("/admin")
@@ -229,7 +250,7 @@ class SipinangTestCase(unittest.TestCase):
 
         self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         workbook = Workbook()
         sheet = workbook.active
@@ -278,7 +299,7 @@ class SipinangTestCase(unittest.TestCase):
     def test_admin_can_edit_and_deactivate_knowledge_without_deleting_it(self):
         self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         with _database() as db:
             disease_id = db.execute(
@@ -307,7 +328,7 @@ class SipinangTestCase(unittest.TestCase):
 
         self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         workbook = Workbook()
         sheet = workbook.active
@@ -350,7 +371,7 @@ class SipinangTestCase(unittest.TestCase):
     def test_admin_can_download_sqlite_backup(self):
         self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         backup_path = Path(_TEST_DIR.name) / "download.sqlite"
         with self.client.post("/admin/backup") as response:
@@ -367,7 +388,7 @@ class SipinangTestCase(unittest.TestCase):
     def test_admin_restore_replaces_database_and_logs_out(self):
         self.client.post(
             "/login",
-            data={"username": "admin", "password": "TestAdminPassword!2026"},
+            data={"username": "admin", "password": _ADMIN_PASSWORD},
         )
         backup_path = Path(_TEST_DIR.name) / "restore.sqlite"
         sipinang._create_database_backup(backup_path)

@@ -28,27 +28,36 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
+ON_VERCEL = os.environ.get("VERCEL") == "1"
+POSTGRES_URL = os.environ.get("SIPINANG_POSTGRES_URL") or (
+    os.environ.get("POSTGRES_URL") if ON_VERCEL else None
+)
+if ON_VERCEL and not POSTGRES_URL:
+    raise RuntimeError("Hubungkan Supabase ke proyek Vercel sebelum menjalankan SIPINANG.")
+if POSTGRES_URL:
+    from postgres_store import PostgresStore
+
 INSTANCE_DIR = BASE_DIR / "instance"
 DATABASE = Path(os.environ.get("SIPINANG_DATABASE", str(INSTANCE_DIR / "sipinang.db")))
 TEMPLATE_FILE = BASE_DIR / "static" / "downloads" / "template_basis_pengetahuan_SIPINANG.xlsx"
 STAGING_DIR = INSTANCE_DIR / "import_staging"
 BACKUP_DIR = INSTANCE_DIR / "backups"
-STAGING_DIR.mkdir(parents=True, exist_ok=True)
-BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-for private_dir in (INSTANCE_DIR, STAGING_DIR, BACKUP_DIR):
-    try:
-        private_dir.chmod(0o700)
-    except OSError:
-        pass
+if not POSTGRES_URL:
+    for private_dir in (INSTANCE_DIR, STAGING_DIR, BACKUP_DIR):
+        private_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            private_dir.chmod(0o700)
+        except OSError:
+            pass
 SECRET_FILE = INSTANCE_DIR / "secret_key.txt"
 ALLOWED_EXPERT_CF = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
-
-INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def load_or_create_secret() -> str:
     """Use an environment secret when deployed, otherwise persist a local random key."""
     configured = os.environ.get("SIPINANG_SECRET_KEY", "").strip()
+    if POSTGRES_URL and len(configured) < 32:
+        raise RuntimeError("Atur SIPINANG_SECRET_KEY acak minimal 32 karakter untuk PostgreSQL.")
     if configured:
         return configured
     if SECRET_FILE.exists():
@@ -66,11 +75,12 @@ app = Flask(__name__)
 app.config.update(
     SECRET_KEY=load_or_create_secret(),
     DATABASE=str(DATABASE),
-    MAX_CONTENT_LENGTH=20 * 1024 * 1024,
+    POSTGRES_ENABLED=bool(POSTGRES_URL),
+    MAX_CONTENT_LENGTH=(4 if ON_VERCEL else 20) * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     # Enable this only when the app is served over HTTPS.
-    SESSION_COOKIE_SECURE=os.environ.get("SIPINANG_COOKIE_SECURE", "0") == "1",
+    SESSION_COOKIE_SECURE=ON_VERCEL or os.environ.get("SIPINANG_COOKIE_SECURE", "0") == "1",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     SESSION_REFRESH_EACH_REQUEST=False,
     WTF_CSRF_TIME_LIMIT=3600,
@@ -106,8 +116,11 @@ def load_user(user_id: str):
     return User(row) if row else None
 
 
-def get_db() -> sqlite3.Connection:
+def get_db():
     if "db" not in g:
+        if POSTGRES_URL:
+            g.db = PostgresStore(POSTGRES_URL)
+            return g.db
         g.db = sqlite3.connect(app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
@@ -130,6 +143,8 @@ def _ensure_column(db: sqlite3.Connection, table: str, column: str, declaration:
 
 def init_db() -> str | None:
     """Create tables, migrate a v2 database, and bootstrap the first admin account."""
+    if POSTGRES_URL:
+        raise RuntimeError("Gunakan provision.py untuk inisialisasi PostgreSQL.")
     db = sqlite3.connect(app.config["DATABASE"])
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
@@ -350,9 +365,9 @@ def add_security_headers(response):
 def index():
     db = get_db()
     stats = {
-        "diseases": db.execute("SELECT COUNT(*) FROM diseases WHERE is_active = 1").fetchone()[0],
-        "symptoms": db.execute("SELECT COUNT(*) FROM symptoms WHERE is_active = 1").fetchone()[0],
-        "rules": db.execute("SELECT COUNT(*) FROM rules WHERE is_active = 1").fetchone()[0],
+        "diseases": db.execute("SELECT COUNT(*) AS total FROM diseases WHERE is_active = 1").fetchone()["total"],
+        "symptoms": db.execute("SELECT COUNT(*) AS total FROM symptoms WHERE is_active = 1").fetchone()["total"],
+        "rules": db.execute("SELECT COUNT(*) AS total FROM rules WHERE is_active = 1").fetchone()["total"],
     }
     return render_template("index.html", stats=stats)
 
@@ -395,13 +410,13 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         db = get_db()
-        row = db.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
+        row = db.execute("SELECT * FROM users WHERE lower(username) = lower(?)", (username,)).fetchone()
         if row and check_password_hash(row["password_hash"], password):
             # Clear the pre-login session before creating the authenticated session.
             session.clear()
             login_user(User(row), remember=False, fresh=True)
             session.permanent = True
-            db.execute("DELETE FROM login_attempts WHERE username = ? AND client_ip = ?", (username, request.remote_addr or "unknown"))
+            db.execute("DELETE FROM login_attempts WHERE lower(username) = lower(?) AND client_ip = ?", (username, request.remote_addr or "unknown"))
             db.commit()
             flash(f"Selamat datang, {row['username']}!", "success")
             return redirect(url_for("index"))
@@ -410,9 +425,9 @@ def login():
         window_start = (datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
         db.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (window_start,))
         attempts = db.execute(
-            "SELECT COUNT(*) FROM login_attempts WHERE lower(username) = lower(?) AND client_ip = ? AND attempted_at >= ?",
+            "SELECT COUNT(*) AS total FROM login_attempts WHERE lower(username) = lower(?) AND client_ip = ? AND attempted_at >= ?",
             (username, client_ip, window_start),
-        ).fetchone()[0]
+        ).fetchone()["total"]
         if attempts >= 7:
             flash("Terlalu banyak percobaan login. Coba lagi sekitar 10 menit kemudian.", "danger")
         else:
@@ -683,11 +698,11 @@ def _apply_knowledge_rows(rows: list[dict]) -> tuple[int, int]:
                 cursor = db.execute(
                     """INSERT INTO diseases
                        (name, local_name, scientific_name, description, handling, prevention, source_reference, is_active)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, 1)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 1) RETURNING id""",
                     (row["disease_name"], row["local_name"], row["scientific_name"], row["description"],
                      row["handling"], row["prevention"], row["source_reference"]),
                 )
-                disease_id = cursor.lastrowid
+                disease_id = cursor.fetchone()["id"]
             else:
                 disease_id = disease["id"]
                 db.execute(
@@ -717,10 +732,10 @@ def _apply_knowledge_rows(rows: list[dict]) -> tuple[int, int]:
                         f"Baris Excel {row['excel_row']}: gejala '{row['symptom_name']}' sudah menggunakan kode {same_name['code']}. Gunakan kode yang sama."
                     )
                 cursor = db.execute(
-                    "INSERT INTO symptoms (code, name, description, is_active) VALUES (?, ?, ?, 1)",
+                    "INSERT INTO symptoms (code, name, description, is_active) VALUES (?, ?, ?, 1) RETURNING id",
                     (row["symptom_code"], row["symptom_name"], row["symptom_description"]),
                 )
-                symptom_id = cursor.lastrowid
+                symptom_id = cursor.fetchone()["id"]
             else:
                 symptom_id = symptom["id"]
                 db.execute("UPDATE symptoms SET description = CASE WHEN ? <> '' THEN ? ELSE description END, is_active = 1 WHERE id = ?",
@@ -751,6 +766,14 @@ def _apply_knowledge_rows(rows: list[dict]) -> tuple[int, int]:
 
 
 def _stage_import_rows(rows: list[dict]) -> str:
+    if POSTGRES_URL:
+        token = secrets.token_urlsafe(24)
+        db = get_db()
+        db.execute("DELETE FROM import_staging WHERE expires_at <= now()")
+        db.execute("INSERT INTO import_staging (token, admin_id, payload) VALUES (?, ?, ?)",
+                   (token, int(current_user.id), json.dumps(rows, ensure_ascii=False)))
+        db.commit()
+        return token
     # Remove stale previews; staged data is only a short-lived intermediate artifact.
     cutoff = datetime.now().timestamp() - 24 * 60 * 60
     for old_file in STAGING_DIR.glob("*.json"):
@@ -772,6 +795,15 @@ def _stage_import_rows(rows: list[dict]) -> str:
 def _load_staged_import(token: str) -> list[dict]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,80}", token or ""):
         raise ValueError("Pratinjau impor tidak valid atau sudah kedaluwarsa.")
+    if POSTGRES_URL:
+        # Consumed in the same transaction as the import. A rollback keeps the preview.
+        row = get_db().execute(
+            """DELETE FROM import_staging WHERE token = ? AND admin_id = ?
+               AND expires_at > now() RETURNING payload""", (token, int(current_user.id))
+        ).fetchone()
+        if row is None:
+            raise ValueError("Pratinjau sudah kedaluwarsa atau telah diproses. Unggah ulang file Excel.")
+        return json.loads(row["payload"])
     path = STAGING_DIR / f"{token}.json"
     if not path.is_file():
         raise ValueError("Pratinjau impor tidak ditemukan atau sudah kedaluwarsa. Unggah ulang file Excel.")
@@ -819,7 +851,8 @@ def admin_import_confirm():
     try:
         rows = _load_staged_import(token)
         imported, total = _apply_knowledge_rows(rows)
-        (STAGING_DIR / f"{token}.json").unlink(missing_ok=True)
+        if not POSTGRES_URL:
+            (STAGING_DIR / f"{token}.json").unlink(missing_ok=True)
         session.pop("pending_import_token", None)
         flash(f"Impor berhasil: {total} baris pasangan diagnosis–gejala diproses.", "success")
     except (ValueError, sqlite3.IntegrityError) as exc:
@@ -848,6 +881,8 @@ def admin_import():
 @app.route("/admin/backup", methods=["POST"])
 @admin_required
 def admin_backup():
+    if POSTGRES_URL:
+        abort(404)
     db = get_db()
     _audit_log("backup_database", "database", None, "Admin membuat cadangan database.")
     db.commit()
@@ -876,6 +911,8 @@ def admin_backup():
 @app.route("/admin/restore", methods=["POST"])
 @admin_required
 def admin_restore():
+    if POSTGRES_URL:
+        abort(404)
     uploaded = request.files.get("database_backup")
     if not uploaded or not uploaded.filename:
         flash("Pilih file cadangan SIPINANG terlebih dahulu.", "warning")
@@ -989,7 +1026,7 @@ def admin():
                 cursor = db.execute(
                     """INSERT INTO diseases
                        (name, local_name, scientific_name, description, handling, prevention, source_reference)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""",
                     (name, _normalise_text(request.form.get("local_name")),
                      _normalise_text(request.form.get("scientific_name")),
                      _normalise_text(request.form.get("description")),
@@ -997,7 +1034,7 @@ def admin():
                      _normalise_text(request.form.get("prevention")),
                      _normalise_text(request.form.get("source_reference"))),
                 )
-                _audit_log("tambah", "hama_penyakit", cursor.lastrowid, f"Menambahkan data {name}.")
+                _audit_log("tambah", "hama_penyakit", cursor.fetchone()["id"], f"Menambahkan data {name}.")
                 db.commit()
                 flash("Data hama/penyakit berhasil ditambahkan.", "success")
 
@@ -1007,10 +1044,10 @@ def admin():
                 if not code or not name:
                     raise ValueError("Kode dan nama gejala wajib diisi.")
                 cursor = db.execute(
-                    "INSERT INTO symptoms (code, name, description) VALUES (?, ?, ?)",
+                    "INSERT INTO symptoms (code, name, description) VALUES (?, ?, ?) RETURNING id",
                     (code, name, _normalise_text(request.form.get("description"))),
                 )
-                _audit_log("tambah", "gejala", cursor.lastrowid, f"Menambahkan gejala {code} — {name}.")
+                _audit_log("tambah", "gejala", cursor.fetchone()["id"], f"Menambahkan gejala {code} — {name}.")
                 db.commit()
                 flash("Data gejala berhasil ditambahkan.", "success")
 
@@ -1020,12 +1057,12 @@ def admin():
                 cf_expert = _parse_cf(request.form.get("cf_expert", "-1"))
                 cursor = db.execute(
                     """INSERT INTO rules (disease_id, symptom_id, cf_expert, expert_note, source_reference)
-                       VALUES (?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?) RETURNING id""",
                     (disease_id, symptom_id, cf_expert,
                      _normalise_text(request.form.get("expert_note")),
                      _normalise_text(request.form.get("source_reference"))),
                 )
-                _audit_log("tambah", "aturan_cf", cursor.lastrowid, f"Menambahkan aturan dengan CF pakar {cf_expert:.2f}.")
+                _audit_log("tambah", "aturan_cf", cursor.fetchone()["id"], f"Menambahkan aturan dengan CF pakar {cf_expert:.2f}.")
                 db.commit()
                 flash("Aturan gejala dan bobot CF pakar berhasil ditambahkan.", "success")
             else:
@@ -1048,7 +1085,7 @@ def admin():
            JOIN symptoms s ON s.id = r.symptom_id
            ORDER BY r.is_active DESC, d.name, s.code"""
     ).fetchall()
-    user_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'user'").fetchone()[0]
+    user_count = db.execute("SELECT COUNT(*) AS total FROM users WHERE role = 'user'").fetchone()["total"]
     audit_logs = db.execute(
         """SELECT a.*, u.username FROM admin_audit a
            LEFT JOIN users u ON u.id = a.admin_user_id
@@ -1057,11 +1094,11 @@ def admin():
     active_diseases = [item for item in diseases if item["is_active"]]
     active_symptoms = [item for item in symptoms if item["is_active"]]
     active_rule_count = db.execute(
-        """SELECT COUNT(*) FROM rules r
+        """SELECT COUNT(*) AS total FROM rules r
            JOIN diseases d ON d.id = r.disease_id
            JOIN symptoms s ON s.id = r.symptom_id
            WHERE r.is_active = 1 AND d.is_active = 1 AND s.is_active = 1"""
-    ).fetchone()[0]
+    ).fetchone()["total"]
     stats = {
         "active_diseases": len(active_diseases),
         "active_symptoms": len(active_symptoms),
@@ -1226,7 +1263,7 @@ def page_not_found(_error):
 
 @app.errorhandler(413)
 def too_large(_error):
-    flash("Ukuran file terlalu besar. Maksimum 20 MB.", "danger")
+    flash(f"Ukuran permintaan terlalu besar. Maksimum {app.config['MAX_CONTENT_LENGTH'] // 1048576} MB.", "danger")
     if current_user.is_authenticated and current_user.is_admin:
         return redirect(url_for("admin"))
     return redirect(url_for("index"))
@@ -1237,7 +1274,7 @@ def handle_csrf_error(error):
     return render_template("csrf_error.html", reason=error.description), 400
 
 
-initial_admin_password = init_db()
+initial_admin_password = None if POSTGRES_URL else init_db()
 
 if __name__ == "__main__":
     print("SIPINANG Web berjalan di http://127.0.0.1:5000")

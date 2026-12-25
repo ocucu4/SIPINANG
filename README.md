@@ -11,6 +11,17 @@ Aplikasi web Python untuk proyek **Mendiagnosis Hama dan Penyakit Tanaman Pinang
 
 Saat memindahkan proyek, tinggalkan folder `.venv` dan `.venv-lama*` di komputer asal. Jika database sudah memuat akun Admin, gunakan akun tersebut. Kata sandi awal hanya ditampilkan saat akun dibuat. Jika basis pengetahuan masih kosong, Admin perlu memasukkan data hama/penyakit, gejala, dan aturan CF yang sudah divalidasi. File Excel bawaan hanya berisi format dan panduan pengisian.
 
+## Vercel dan Supabase
+
+Versi lokal tetap menggunakan SQLite. Di Vercel, SIPINANG membaca koneksi PostgreSQL dari `POSTGRES_URL` milik integrasi Supabase atau dari `SIPINANG_POSTGRES_URL`. Aplikasi menggunakan tabel pada skema privat `sipinang`. Perhitungan CF dan pembacaan Excel sama pada kedua versi.
+
+1. Hubungkan proyek Vercel ke proyek Supabase khusus SIPINANG. Gunakan koneksi pooler transaksi untuk aplikasi. Simpan `SIPINANG_SECRET_KEY` acak minimal 32 karakter di pengaturan Production. Gunakan proyek database terpisah untuk pengujian.
+2. Jalankan `provision.py` sekali dari komputer yang memiliki basis pengetahuan SQLite. Atur `SIPINANG_POSTGRES_URL` dengan koneksi langsung atau pooler sesi dan `SIPINANG_ADMIN_PASSWORD` dengan sandi awal baru minimal 12 karakter di lingkungan proses lokal. Skrip membaca `instance/sipinang.db` dalam mode baca saja, memindahkan tabel diagnosis, gejala, dan aturan, lalu membuat akun admin baru. Skrip membatalkan transaksi jika skema sudah ada atau isi salinan berbeda. Akun dan riwayat lokal tetap di komputer asal.
+3. Jalankan `python provision.py --verify` untuk memeriksa kesamaan seluruh kolom dengan database sumber. Hapus variabel inisialisasi dari sesi lokal setelah proses selesai. Jangan masukkan kunci, sandi, Excel asli, atau database lokal ke Git.
+4. Publikasikan dari direktori utama. Uji beranda, tampilan CSS, login, diagnosis, dan riwayat melalui HTTPS. Ganti sandi admin saat pertama masuk.
+
+Di Vercel ukuran permintaan impor dibatasi 4 MB. Pratinjau disimpan di PostgreSQL dan hanya berlaku selama 24 jam. Untuk cadangan cloud, gunakan `pg_dump` dengan opsi `--schema=sipinang --format=custom` melalui koneksi langsung atau pooler sesi. Uji pemulihan melalui `pg_restore` pada database terpisah. Fitur unduh dan pemulihan berkas SQLite di halaman Admin hanya tersedia saat menggunakan SQLite.
+
 ## Pembaruan v4
 
 - Penyegaran tampilan beranda, navigasi, diagnosis, hasil diagnosis, informasi, Admin, dan riwayat.

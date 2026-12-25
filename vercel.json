@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "buildCommand": "mkdir -p public && cp -R static public/",
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{instance/**,.venv*/**,.env*,tests/**,**/*.sqlite*,**/*.db,**/*.zip,provision.py,schema_postgres.sql,reset_admin_password.py}"
+    }
+  }
+}

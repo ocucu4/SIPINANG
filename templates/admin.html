@@ -20,6 +20,10 @@
 </div>
 
 <section class="content-panel content-panel-v4 admin-tools-panel">
+  {% if config.POSTGRES_ENABLED %}
+  <div class="panel-heading"><div><span class="eyebrow green">KEAMANAN DATA</span><h2>Backup dan pemulihan database</h2></div><span class="file-type-badge">POSTGRESQL</span></div>
+  <p class="muted">Pemilik proyek dapat mencadangkan dan memulihkan skema <code>sipinang</code> dengan alat PostgreSQL. Simpan cadangan secara privat karena berisi akun dan riwayat diagnosis.</p>
+  {% else %}
   <div class="panel-heading"><div><span class="eyebrow green">KEAMANAN DATA</span><h2>Backup dan pemulihan database</h2></div><span class="file-type-badge">SQLITE</span></div>
   <p class="muted">Buat cadangan sebelum mengimpor banyak data atau mengubah aturan CF. File cadangan berisi akun, basis pengetahuan, dan riwayat diagnosis. Simpan di tempat privat.</p>
   <div class="admin-tools-grid">
@@ -38,6 +42,7 @@
     </div>
   </div>
   <small class="muted">Pemulihan sebaiknya dilakukan saat aplikasi hanya digunakan oleh satu Admin. Setelah dipulihkan, sesi akan diakhiri dan Admin perlu login kembali menggunakan akun yang tersimpan di dalam file cadangan.</small>
+  {% endif %}
 </section>
 
 <section class="content-panel content-panel-v4 import-panel">
@@ -52,7 +57,7 @@
     <button class="btn btn-primary" type="submit">Periksa dan pratinjau</button>
     <small class="file-selected" data-file-selected>Belum ada file dipilih.</small>
   </form>
-  <small class="muted">Impor dibatasi 20 MB. Jika struktur atau nilai salah, data tidak disimpan. Pratinjau berlaku selama 24 jam dan hanya untuk sesi Admin yang mengunggah.</small>
+  <small class="muted">Impor dibatasi {{ config.MAX_CONTENT_LENGTH // 1048576 }} MB per permintaan. Jika struktur atau nilai salah, data tidak disimpan. Pratinjau berlaku selama 24 jam dan hanya untuk sesi Admin yang mengunggah.</small>
 </section>
 
 <div class="admin-grid admin-grid-v4">
